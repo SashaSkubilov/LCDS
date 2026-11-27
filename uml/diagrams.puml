@@ -97,3 +97,136 @@ end
 
 deactivate View
 @enduml
+
+
+@startuml
+skinparam shadowing false
+top to bottom direction
+
+package "Слой представления (UI)" {
+  [JavaFX View / MainApp] as UI
+}
+
+package "Слой логики и доменной модели" {
+  [WorkoutController] as Ctrl
+  [WorkoutModel] as Model
+}
+
+package "Слой доступа к данным (Data)" {
+  [JsonWorkoutRepository] as Repo
+}
+
+folder "Локальное хранилище (JSON)" {
+  file "workouts.json" as WJson
+  file "exercises.json" as EJson
+}
+
+UI --> Ctrl : вызывает действия / передаёт данные
+Ctrl --> Model : обновляет состояние / запрашивает данные
+Model --> Repo : сохраняет и загружает сущности
+
+Repo --> WJson : чтение / запись тренировок
+Repo --> EJson : чтение справочника упражнений
+@enduml
+
+
+@startuml
+skinparam shadowing false
+top to bottom direction
+
+node "Рабочая станция пользователя\n(Windows / Linux / macOS)" as PC {
+  node "Среда выполнения Java (JRE / JavaFX)" as JVM {
+    artifact "fitlog-app.jar" as Jar {
+      component "UI Module (JavaFX)" as UMod
+      component "Domain & Controller Module" as DMod
+      component "JSON Data Module" as JMod
+    }
+  }
+
+  node "Локальная файловая система" as FS {
+    artifact "workouts.json" as ArtW
+    artifact "exercises.json" as ArtE
+  }
+}
+
+UMod --> DMod : локальные вызовы
+DMod --> JMod : вызовы репозитория
+JMod --> ArtW : чтение / запись
+JMod --> ArtE : чтение
+@enduml
+
+
+
+@startuml
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam nodesep 35
+skinparam ranksep 45
+
+package "UI & Controller" {
+  class MainApp {
+    - controller: WorkoutController
+    + start(stage: Stage): void
+  }
+
+  class WorkoutController {
+    - model: WorkoutModel
+    + handleSaveWorkout(date: LocalDate, exercise: Exercise, reps: int, weight: double): boolean
+    + getProgressSeries(exercise: Exercise): List<Double>
+  }
+}
+
+package "Model & Persistence" {
+  class WorkoutModel {
+    - repository: WorkoutRepository
+    - workouts: List<Workout>
+    + addWorkout(workout: Workout): void
+    + getWorkoutsByExercise(exerciseId: String): List<Workout>
+  }
+
+  interface WorkoutRepository {
+    + loadWorkouts(): List<Workout>
+    + saveWorkouts(workouts: List<Workout>): void
+    + loadExercises(): List<Exercise>
+  }
+
+  class JsonWorkoutRepository {
+    - filePath: String
+    + loadWorkouts(): List<Workout>
+    + saveWorkouts(workouts: List<Workout>): void
+    + loadExercises(): List<Exercise>
+  }
+}
+
+package "Domain Entities" {
+  class Workout {
+    - id: String
+    - date: LocalDate
+    - sets: List<WorkoutSet>
+    + addSet(set: WorkoutSet): void
+    + getTotalVolume(): double
+  }
+
+  class WorkoutSet {
+    - reps: int
+    - weight: double
+    + getVolume(): double
+  }
+
+  class Exercise {
+    - id: String
+    - name: String
+    - category: String
+  }
+}
+
+MainApp -down-> "1" WorkoutController : uses
+WorkoutController -right-> "1" WorkoutModel : uses
+
+WorkoutModel -down-> "1" WorkoutRepository : uses
+WorkoutModel -right-> "0..*" Workout : manages
+WorkoutRepository <|..down JsonWorkoutRepository : implements
+
+Workout *--down "1..*" WorkoutSet : contains
+WorkoutSet -right-> "1" Exercise : references
+@enduml
